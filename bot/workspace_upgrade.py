@@ -109,7 +109,7 @@ def install(app, db, origin=None):
             html = html.replace('</head>', tags + '</head>')
             html = html.replace('</body>', '<script>window.NASTAUNIK_EDIT_VERSIONS=' + config + ';</script><script defer src="/mini-app/static/admin_workspace.js?v=1"></script></body>')
         elif '<div id="app">' in html and (request.path in {'/mini-app/', '/mini-app/preview'} or 'NASTAUNIK_SITE=true' in html):
-            html = html.replace('</head>', '<link rel="stylesheet" href="/mini-app/static/learning_workspace.css?v=1"></head>')
+            html = html.replace('</head>', '<link rel="stylesheet" href="/mini-app/static/learning_workspace.css?v=2"></head>')
             html = html.replace('</body>', '<script defer src="/mini-app/static/learning_workspace.js?v=1"></script></body>')
         response.text = html
         response.headers.pop('Content-Length', None)

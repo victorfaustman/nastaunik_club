@@ -52,7 +52,9 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
         match = re.search(r'window.NASTAUNIK_EDIT_VERSIONS=(.*?);</script>', text)
         self.assertEqual(json.loads(match[1]), {'material:1': (await versions(self.db))['material:1']})
         public = await self.client.get('/site/')
-        self.assertIn('learning_workspace.js?v=1', await public.text())
+        public_html = await public.text()
+        self.assertIn('learning_workspace.js?v=1', public_html)
+        self.assertIn('learning_workspace.css?v=2', public_html)
 
     async def test_stale_missing_and_serial_saves(self):
         initial = (await versions(self.db))['material:1']
