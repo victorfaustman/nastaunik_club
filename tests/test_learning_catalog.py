@@ -211,14 +211,16 @@ class LearningCatalogCardTests(unittest.TestCase):
                 database = Database(database_path)
                 await database.init()
                 stamp = datetime.utcnow().isoformat(timespec="seconds")
-                old_stamp = (datetime.utcnow() - timedelta(days=2)).isoformat(timespec="seconds")
-                names = ["content-referenced.jpg", "content-orphan.jpg", "content-recent.jpg", "content-active.mp4", "content-abandoned.mp4"]
+                old_stamp = (datetime.utcnow() - timedelta(days=4)).isoformat(timespec="seconds")
+                names = ["content-referenced.jpg", "content-orphan.jpg", "content-recent.jpg", "content-active.mp4", "content-abandoned.mp4", "content-two-days.jpg"]
                 for name in names:
                     (media_dir / name).write_bytes(b"test")
-                old_time = (datetime.utcnow() - timedelta(days=2)).timestamp()
+                old_time = (datetime.utcnow() - timedelta(days=4)).timestamp()
                 for name in names:
                     if name != "content-recent.jpg":
                         os.utime(media_dir / name, (old_time, old_time))
+                two_days = (datetime.utcnow() - timedelta(days=2)).timestamp()
+                os.utime(media_dir / "content-two-days.jpg", (two_days, two_days))
                 async with database.connect() as conn:
                     await conn.execute(
                         """INSERT INTO mini_app_materials(title,full_description,status,sort_order,created_at,updated_at)
@@ -240,6 +242,7 @@ class LearningCatalogCardTests(unittest.TestCase):
                 self.assertEqual(removed, 2)
                 self.assertTrue((media_dir / "content-referenced.jpg").exists())
                 self.assertTrue((media_dir / "content-recent.jpg").exists())
+                self.assertTrue((media_dir / "content-two-days.jpg").exists())
                 self.assertTrue((media_dir / "content-active.mp4").exists())
                 self.assertFalse((media_dir / "content-orphan.jpg").exists())
                 self.assertFalse((media_dir / "content-abandoned.mp4").exists())

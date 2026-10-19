@@ -20,6 +20,8 @@ class Website:
         self.auth.register(app)
         self.metrics.register(app)
         app.middlewares.append(security_headers)
+        from bot.workspace_upgrade import install
+        install(app, self.mini.db, lambda: self.auth.origin)
         app.router.add_get('/site/static/{filename}', self.static)
         app.router.add_get('/site/', self.index)
         app.router.add_get('/site/{path:.*}', self.index)

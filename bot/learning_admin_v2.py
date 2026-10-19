@@ -795,7 +795,7 @@ class LearningAdmin:
                 logger.exception("Background video processing failed for %s", target.name)
                 await self.finish_video_job(job["id"], False, target.stat().st_size if target.is_file() else 0, str(exc))
 
-    async def cleanup_orphan_uploads(self, *, minimum_age_hours: int = 24) -> int:
+    async def cleanup_orphan_uploads(self, *, minimum_age_hours: int = 72) -> int:
         """Remove abandoned content uploads while preserving every saved reference and active job."""
         cutoff = datetime.utcnow() - timedelta(hours=minimum_age_hours)
         removed = 0
@@ -807,6 +807,10 @@ class LearningAdmin:
                 "SELECT cover_url AS value FROM mini_app_tracks WHERE cover_url IS NOT NULL",
                 "SELECT full_description AS value FROM mini_app_materials WHERE full_description IS NOT NULL",
                 "SELECT content AS value FROM mini_app_material_blocks WHERE content IS NOT NULL",
+                "SELECT cover_url AS value FROM mini_app_courses WHERE cover_url IS NOT NULL",
+                "SELECT content AS value FROM mini_app_course_blocks WHERE content IS NOT NULL",
+                "SELECT settings_json AS value FROM mini_app_course_blocks WHERE settings_json IS NOT NULL",
+                "SELECT snapshot_json AS value FROM mini_app_admin_revisions",
             ):
                 for row in await self.rows(db, sql):
                     referenced.update(self.media_names(row["value"]))
@@ -981,27 +985,15 @@ class LearningAdmin:
         target = self.media_dir / stored_name
         with target.open("wb") as output:
             shutil.copyfileobj(upload.file, output)
-        cur = await db.execute("SELECT cover_url FROM mini_app_materials WHERE id=?", (material_id,))
-        previous = await cur.fetchone()
         await db.execute("UPDATE mini_app_materials SET cover_url=?, updated_at=? WHERE id=?", (f"/mini-app/media/{stored_name}", datetime.utcnow().isoformat(timespec="seconds"), material_id))
-        previous_url = str(previous["cover_url"] or "") if previous else ""
-        if previous_url.startswith("/mini-app/media/"):
-            previous_target = self.media_dir / Path(previous_url.split("?", 1)[0]).name
-            if previous_target != target and previous_target.is_file():
-                previous_target.unlink()
+        # A previous cover may still belong to a saved revision or another object.
+        # The reference-aware cleanup removes it only after it is truly orphaned.
 
     async def remove_cover(self, db, material_id: int) -> None:
-        cur = await db.execute("SELECT cover_url FROM mini_app_materials WHERE id=?", (material_id,))
-        row = await cur.fetchone()
         await db.execute(
             "UPDATE mini_app_materials SET cover_url=NULL,updated_at=? WHERE id=?",
             (datetime.utcnow().isoformat(timespec="seconds"), material_id),
         )
-        cover_url = str(row["cover_url"] or "") if row else ""
-        if cover_url.startswith("/mini-app/media/"):
-            target = self.media_dir / Path(cover_url.split("?", 1)[0]).name
-            if target.is_file():
-                target.unlink()
 
     async def action(self, request: web.Request) -> web.Response:
         await self.schema.init()
@@ -1129,11 +1121,12 @@ class LearningAdmin:
                 snapshot = json.loads(revision["snapshot_json"])
                 await db.execute(
                     """UPDATE mini_app_materials SET title=?,short_description=?,full_description=?,
-                           is_free=?,library_visible=?,status=?,updated_at=? WHERE id=?""",
+                           cover_url=?,is_free=?,library_visible=?,status=?,updated_at=? WHERE id=?""",
                     (
                         str(snapshot.get("title") or "Без названия"),
                         snapshot.get("short_description"),
                         snapshot.get("full_description"),
+                        snapshot.get("cover_url"),
                         1 if snapshot.get("is_free") else 0,
                         1 if snapshot.get("library_visible", 1) else 0,
                         str(snapshot.get("status") or "published"),

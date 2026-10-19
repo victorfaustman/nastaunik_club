@@ -10,7 +10,7 @@
   const serializableFields = (form) => [...form.elements].filter((field) => {
     if (!field.name || field.disabled) return false;
     if (["file", "submit", "button", "reset"].includes(field.type)) return false;
-    return !["action", "ajax", "autosave"].includes(field.name);
+    return !["action", "ajax", "autosave", "__edit_version"].includes(field.name);
   });
 
   const serialize = (form) => {
@@ -51,7 +51,7 @@
 
   const remember = (form) => {
     try {
-      localStorage.setItem(autosaveKey(form), JSON.stringify({savedAt: Date.now(), values: serialize(form)}));
+      localStorage.setItem(autosaveKey(form), JSON.stringify({savedAt: Date.now(), baseVersion: form.querySelector('input[name="__edit_version"]')?.value, values: serialize(form)}));
     } catch (_) {}
   };
 
@@ -115,8 +115,14 @@
         if (new URLSearchParams(location.search).get('saved') === '1') clearRemembered(form);
         const saved = JSON.parse(localStorage.getItem(autosaveKey(form)) || "null");
         if (saved?.values && JSON.stringify(saved.values) !== JSON.stringify(serialize(form))) {
-          restore(form, saved.values);
-          setState(form, "Восстановлен несохранённый черновик");
+          const version = form.querySelector('input[name="__edit_version"]')?.value;
+          if (window.NASTAUNIK_EDIT_VERSIONS && version && saved.baseVersion !== version) {
+            setState(form, 'Найден черновик другой версии. Автоматическое восстановление остановлено.', true);
+            window.showAdminWorkspaceConflict?.('Найден локальный черновик, но серверная версия уже другая. Он не подставлен поверх новых данных. Скачайте его для сверки.', saved);
+          } else {
+            restore(form, saved.values);
+            setState(form, "Восстановлен несохранённый черновик");
+          }
         }
       } catch (_) {}
 
